@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЧЕРНОБЫЛЬ: ОПЕРАТОР РБМК</title>
+  <style>
+    :root {
+      --bg: #0c1118;
+      --panel: #1a232f;
+      --panel-2: #243243;
+      --text: #e6eef7;
+      --muted: #9db0c3;
+      --danger: #ff4f4f;
+      --warn: #f2c94c;
+      --ok: #45d483;
+      --cold: #47a8ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #070b10;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      pointer-events: auto;
+      transition: opacity 0.4s ease;
+    }
+
+    .hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Фон заставки рисуется на Canvas (реальные фото); оверлей только для UI */
+    .start-screen {
+      background: transparent;
+    }
+
+    .start-card {
+      width: min(820px, 94vw);
+      max-height: min(92vh, 900px);
+      overflow-y: auto;
+      background: rgba(14, 21, 30, 0.92);
+      border: 1px solid rgba(120, 154, 190, 0.4);
+      border-radius: 14px;
+      padding: 24px 22px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .howto {
+      margin: 16px 0 0;
+      padding: 12px 14px;
+      background: rgba(6, 10, 16, 0.65);
+      border: 1px solid rgba(90, 120, 155, 0.35);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #c8d6e6;
+      text-align: left;
+    }
+
+    .howto h2 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #e8f0fa;
+      letter-spacing: 0.3px;
+    }
+
+    .howto ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .howto li {
+      margin-bottom: 6px;
+    }
+
+    .howto li:last-child {
+      margin-bottom: 0;
+    }
+
+    .photo-credit {
+      margin-top: 12px;
+      font-size: 10px;
+      line-height: 1.4;
+      color: #7a8fa3;
+    }
+
+    .photo-credit a {
+      color: #9bb4cc;
+    }
+
+    .title {
+      margin: 0 0 12px;
+      font-size: clamp(22px, 4.8vw, 44px);
+      text-align: center;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #f3f7ff;
+      text-shadow: 0 0 16px rgba(113, 158, 255, 0.25);
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: clamp(12px, 2.2vw, 16px);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 14px;
+    }
+
+    select, button, input[type="range"] {
+      appearance: none;
+      border: 1px solid #496685;
+      background: #1c2a39;
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 14px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    select {
+      min-width: 180px;
+      cursor: pointer;
+    }
+
+    button {
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.2s ease;
+    }
+
+    button:hover {
+      background: #253a51;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #2a4a6d, #213b56);
+      border-color: #5e84ae;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .hud {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: min(980px, 95vw);
+      background: rgba(11, 18, 26, 0.88);
+      border: 1px solid rgba(106, 138, 173, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      z-index: 8;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: 1fr;
+    }
+
+    .hud.hidden {
+      display: none;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(160px, 1fr));
+      gap: 6px 12px;
+      font-size: 14px;
+    }
+
+    .stats div {
+      color: #d7e3ef;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .rod-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rod-controls label {
+      font-size: 12px;
+      color: #b4c7da;
+      width: 100%;
+    }
+
+    #rodSlider {
+      flex: 1 1 260px;
+      padding: 0;
+      height: 6px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #3a526c, #7bb1dd);
+      border: 0;
+    }
+
+    #rodSlider::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #dcecff;
+      border: 2px solid #27435f;
+      cursor: pointer;
+    }
+
+    #rodSlider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #dcecff;
+      border: 2px solid #27435f;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #7d1d2a, #631623);
+      border-color: #d15664;
+      font-weight: 700;
+    }
+
+    .result-screen {
+      background: rgba(6, 10, 15, 0.78);
+      text-align: center;
+      padding: 18px;
+      z-index: 20;
+    }
+
+    .result-card {
+      width: min(760px, 94vw);
+      background: rgba(12, 18, 26, 0.9);
+      border: 1px solid rgba(196, 80, 80, 0.55);
+      border-radius: 14px;
+      padding: 24px 20px;
+    }
+
+    .result-title {
+      margin: 0 0 10px;
+      font-size: clamp(20px, 4vw, 40px);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .result-text {
+      margin: 0 0 16px;
+      color: #dee8f2;
+      font-size: clamp(14px, 2.2vw, 18px);
+    }
+
+    .result-meta {
+      margin: 0 0 16px;
+      color: #9db3c8;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Симулятор оператора реактора"></canvas>
+
+    <div id="startScreen" class="overlay start-screen">
+      <div class="start-card">
+        <h1 class="title">СИМУЛЯТОР ОПЕРАТОРА РЕАКТОРА</h1>
+        <p class="subtitle">«ЧЕРНОБЫЛЬ: ОПЕРАТОР РБМК»</p>
+        <div class="controls-row">
+          <label for="difficultySelect">Уровень сложности:</label>
+          <select id="difficultySelect">
+            <option value="trainee">СТАЖЁР (x0.7)</option>
+            <option value="operator" selected>ОПЕРАТОР (x1.0)</option>
+            <option value="dyatlov">ДЯТЛОВ (x1.8)</option>
+          </select>
+          <button id="startBtn" class="btn-primary">ЗАПУСТИТЬ РЕАКТОР</button>
+        </div>
+        <div class="howto">
+          <h2>Как играть</h2>
+          <ul>
+            <li>Держи температуру активной зоны в диапазоне <strong>450–850 °C</strong> — тогда растёт время «в зоне» и рекорд.</li>
+            <li><strong>Стержни СУЗ</strong>: чем выше ползунок (ближе к 100 %), тем глубже стержни и сильнее гасится мощность; при 0 % стержни подняты — реактор разгоняется.</li>
+            <li>Кнопки <strong>±5 %</strong> и стрелки <strong>↑ / ↓</strong> (на 2 %) — точная подстройка. <strong>Пробел</strong> — аварийное опускание (АЗ-5).</li>
+            <li>Выше <strong>850 °C</strong> — тревога; при <strong>≥1000 °C</strong> — взрыв. Ниже <strong>150 °C</strong> — реактор глохнет (ксеноновое отравление).</li>
+            <li>АЗ-5 при температуре <strong>выше 700 °C</strong> может вызвать «ксеноновую яму» и остановку — используй осознанно.</li>
+          </ul>
+          <p class="photo-credit">Фото на заставке: <a href="https://commons.wikimedia.org/wiki/File:Chernobyl_Reactor_4_model_inside.jpg" target="_blank" rel="noopener">макет реактора ЧАЭС-4</a>; <a href="https://commons.wikimedia.org/wiki/File:RBMK_reactor_from_Ignalina_ArM.jpg" target="_blank" rel="noopener">РБМК (Игналина)</a>; <a href="https://commons.wikimedia.org/wiki/File:Chernobyl_Disaster.jpg" target="_blank" rel="noopener">ЧАЭС</a> (Wikimedia Commons). Без интернета — нарисованный фон.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultScreen" class="overlay result-screen hidden">
+      <div class="result-card">
+        <h2 id="resultTitle" class="result-title">АВАРИЯ</h2>
+        <p id="resultText" class="result-text"></p>
+        <p id="resultMeta" class="result-meta"></p>
+        <button id="retryBtn" class="btn-primary">Попробовать снова</button>
+      </div>
+    </div>
+
+    <div id="hudPanel" class="hud hidden">
+      <div class="stats">
+        <div id="tempText">Температура активной зоны: 300°C</div>
+        <div id="rodsText">Положение стержней: 50%</div>
+        <div id="powerText">Мощность реактора: 0 МВт</div>
+        <div id="difficultyText">Уровень сложности: ОПЕРАТОР</div>
+        <div id="timerText">Время в зоне: 0 сек</div>
+        <div id="recordText">РЕКОРД: 0 сек</div>
+      </div>
+      <div class="rod-controls">
+        <label for="rodSlider">СТЕРЖНИ СУЗ (0% = полностью подняты, 100% = полностью опущены)</label>
+        <input id="rodSlider" type="range" min="0" max="100" value="50" step="1" />
+        <button id="raiseBtn">▲ ПОДНЯТЬ НА 5%</button>
+        <button id="lowerBtn">▼ ОПУСТИТЬ НА 5%</button>
+        <button id="az5Btn" class="btn-danger">АВАРИЙНАЯ ЗАЩИТА АЗ-5</button>
+      </div>
+      <div class="hint">Клавиши: ↑ поднять на 2%, ↓ опустить на 2%, ПРОБЕЛ = АЗ-5.</div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // --- Константы игры ---
+    const DIFFICULTIES = {
+      trainee: { label: "СТАЖЁР", heatMultiplier: 0.7 },
+      operator: { label: "ОПЕРАТОР", heatMultiplier: 1.0 },
+      dyatlov: { label: "ДЯТЛОВ", heatMultiplier: 1.8 }
+    };
+
+    const BASE_HEAT_RATE = 85;   // Базовый нагрев без стержней, град/сек
+    const BASE_COOL_RATE = 38;   // Естественное охлаждение, град/сек
+    const TARGET_FPS = 60;
+    const WORK_MIN = 450;
+    const WORK_MAX = 850;
+    const WARN_TEMP = 850;
+    const MELTDOWN_TEMP = 1000;
+    const STALL_TEMP = 150;
+
+    // Реальные фото с Wikimedia Commons (HTTPS). При офлайне сработает Canvas-фоллбек.
+    const SPLASH_SOURCES = [
+      {
+        url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Chernobyl_Reactor_4_model_inside.jpg/1280px-Chernobyl_Reactor_4_model_inside.jpg",
+        note: "макет реактора блока 4 ЧАЭС (музей НБК), CC BY-SA 4.0"
+      },
+      {
+        url: "https://upload.wikimedia.org/wikipedia/commons/5/58/RBMK_reactor_from_Ignalina_ArM.jpg",
+        note: "верх решётки каналов РБМК (АЭС Игналина), общественное достояние (DOE/Argonne)"
+      },
+      {
+        url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Chernobyl_Disaster.jpg/1280px-Chernobyl_Disaster.jpg",
+        note: "Чернобыльская АЭС (вид со стороны), федеральное правительство США"
+      }
+    ];
+
+    // --- Доступ к DOM ---
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const startScreen = document.getElementById("startScreen");
+    const resultScreen = document.getElementById("resultScreen");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultText = document.getElementById("resultText");
+    const resultMeta = document.getElementById("resultMeta");
+
+    const difficultySelect = document.getElementById("difficultySelect");
+    const startBtn = document.getElementById("startBtn");
+    const retryBtn = document.getElementById("retryBtn");
+
+    const hudPanel = document.getElementById("hudPanel");
+    const rodSlider = document.getElementById("rodSlider");
+    const raiseBtn = document.getElementById("raiseBtn");
+    const lowerBtn = document.getElementById("lowerBtn");
+    const az5Btn = document.getElementById("az5Btn");
+
+    const tempText = document.getElementById("tempText");
+    const rodsText = document.getElementById("rodsText");
+    const powerText = document.getElementById("powerText");
+    const difficultyText = document.getElementById("difficultyText");
+    const timerText = document.getElementById("timerText");
+    const recordText = document.getElementById("recordText");
+
+    // --- Состояние игры ---
+    const game = {
+      scene: "splash", // splash | playing | ended
+      endReason: null, // meltdown | stalled
+      difficultyKey: "operator",
+      temperature: 300,
+      rodsTarget: 50,
+      rodsVisual: 50,
+      powerMW: 0,
+      survivalTime: 0,
+      visualTime: 0,
+      lastTimestamp: 0,
+      shakeStrength: 0,
+      flashWhite: 0,
+      flashRed: 0,
+      pulseEdge: 0,
+      particles: [],
+      splashEntries: [],
+      splashTime: 0,
+      audioReady: false,
+      geigerTimer: 0,
+      sirenEnabled: false,
+      lastRodScrapeAt: 0
+    };
+
+    // --- Аудио движок (Web Audio API) ---
+    const audio = {
+      ctx: null,
+      master: null,
+      humOsc: null,
+      humGain: null,
+      sirenOsc: null,
+      sirenGain: null
+    };
+
+    function initAudio() {
+      if (game.audioReady) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      audio.ctx = new AudioCtx();
+      audio.master = audio.ctx.createGain();
+      audio.master.gain.value = 0.26;
+      audio.master.connect(audio.ctx.destination);
+
+      // Фоновый гул реактора
+      audio.humOsc = audio.ctx.createOscillator();
+      audio.humOsc.type = "sawtooth";
+      audio.humOsc.frequency.value = 60;
+      audio.humGain = audio.ctx.createGain();
+      audio.humGain.gain.value = 0.035;
+      audio.humOsc.connect(audio.humGain);
+      audio.humGain.connect(audio.master);
+      audio.humOsc.start();
+
+      // Сирена тревоги
+      audio.sirenOsc = audio.ctx.createOscillator();
+      audio.sirenOsc.type = "square";
+      audio.sirenOsc.frequency.value = 620;
+      audio.sirenGain = audio.ctx.createGain();
+      audio.sirenGain.gain.value = 0.0;
+      audio.sirenOsc.connect(audio.sirenGain);
+      audio.sirenGain.connect(audio.master);
+      audio.sirenOsc.start();
+
+      game.audioReady = true;
+    }
+
+    function ensureAudioRunning() {
+      if (!game.audioReady || !audio.ctx) return;
+      if (audio.ctx.state === "suspended") {
+        audio.ctx.resume().catch(() => {});
+      }
+    }
+
+    function playRodScrape() {
+      if (!game.audioReady) return;
+      const t = audio.ctx.currentTime;
+      const osc = audio.ctx.createOscillator();
+      const gain = audio.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(210, t);
+      osc.frequency.exponentialRampToValueAtTime(120, t + 0.09);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      osc.connect(gain);
+      gain.connect(audio.master);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    }
+
+    function playExplosion() {
+      if (!game.audioReady) return;
+      const bufferSize = audio.ctx.sampleRate * 0.8;
+      const buffer = audio.ctx.createBuffer(1, bufferSize, audio.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const src = audio.ctx.createBufferSource();
+      const gain = audio.ctx.createGain();
+      src.buffer = buffer;
+      gain.gain.value = 0.55;
+      gain.gain.exponentialRampToValueAtTime(0.0001, audio.ctx.currentTime + 0.8);
+      src.connect(gain);
+      gain.connect(audio.master);
+      src.start();
+    }
+
+    function playGeigerTick() {
+      if (!game.audioReady) return;
+      const t = audio.ctx.currentTime;
+      const osc = audio.ctx.createOscillator();
+      const gain = audio.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(1600 + Math.random() * 800, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.025, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      osc.connect(gain);
+      gain.connect(audio.master);
+      osc.start(t);
+      osc.stop(t + 0.04);
+    }
+
+    function updateAudio(dt) {
+      if (!game.audioReady || game.scene !== "playing") return;
+
+      // Тон гула растет вместе с температурой
+      const norm = clamp((game.temperature - 120) / 900, 0, 1);
+      const targetFreq = 55 + norm * 120;
+      audio.humOsc.frequency.setTargetAtTime(targetFreq, audio.ctx.currentTime, 0.08);
+      const targetHumGain = 0.03 + norm * 0.03;
+      audio.humGain.gain.setTargetAtTime(targetHumGain, audio.ctx.currentTime, 0.1);
+
+      // Сирена в зоне сильного перегрева: прерывистый сигнал
+      const wantSiren = game.temperature > WARN_TEMP;
+      if (wantSiren) {
+        const beat = (performance.now() * 0.004) % 2;
+        const pulse = beat < 1 ? 1 : 0;
+        const sirenFreq = 540 + Math.sin(performance.now() * 0.01) * 120;
+        audio.sirenOsc.frequency.setTargetAtTime(sirenFreq, audio.ctx.currentTime, 0.02);
+        audio.sirenGain.gain.setTargetAtTime(pulse ? 0.07 : 0.0001, audio.ctx.currentTime, 0.03);
+      } else {
+        audio.sirenGain.gain.setTargetAtTime(0.0001, audio.ctx.currentTime, 0.08);
+      }
+
+      // Случайные тихие щелчки счетчика Гейгера
+      const geigerRate = 0.6 + norm * 2.8;
+      game.geigerTimer -= dt;
+      if (game.geigerTimer <= 0) {
+        playGeigerTick();
+        game.geigerTimer = 1 / geigerRate + Math.random() * 0.25;
+      }
+    }
+
+    // --- Утилиты ---
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function formatSec(sec) {
+      const s = Math.floor(sec);
+      const min = Math.floor(s / 60);
+      const rem = s % 60;
+      if (min <= 0) return `${rem} сек`;
+      return `${min} мин ${String(rem).padStart(2, "0")} сек`;
+    }
+
+    function getRecordKey() {
+      return `rbmk_record_${game.difficultyKey}`;
+    }
+
+    function getRecord() {
+      const value = Number(localStorage.getItem(getRecordKey()) || "0");
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    function updateRecord() {
+      const current = getRecord();
+      if (game.survivalTime > current) {
+        localStorage.setItem(getRecordKey(), String(game.survivalTime));
+      }
+    }
+
+    // --- Адаптация canvas ---
+    function resizeCanvas() {
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // --- Сплэш-фон: несколько реальных фото; при ошибке загрузки остаётся офлайн-фоллбек ---
+    function initSplashImages() {
+      game.splashEntries = SPLASH_SOURCES.map((src) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        const entry = { img, loaded: false, failed: false, url: src.url };
+        img.onload = () => {
+          entry.loaded = true;
+        };
+        img.onerror = () => {
+          entry.failed = true;
+        };
+        img.src = src.url;
+        return entry;
+      });
+    }
+
+    /** Рисование изображения на весь экран с сохранением пропорций (cover). */
+    function drawImageCover(targetCtx, img, w, h) {
+      const scale = Math.max(w / img.width, h / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const dx = (w - dw) / 2;
+      const dy = (h - dh) / 2;
+      targetCtx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    function drawFallbackPlantBackground(w, h) {
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, "#5f6f89");
+      sky.addColorStop(0.5, "#495974");
+      sky.addColorStop(1, "#222c3b");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Грубый силуэт корпусов АЭС
+      ctx.fillStyle = "rgba(20, 28, 38, 0.9)";
+      ctx.fillRect(w * 0.08, h * 0.52, w * 0.28, h * 0.25);
+      ctx.fillRect(w * 0.38, h * 0.44, w * 0.32, h * 0.33);
+      ctx.fillRect(w * 0.72, h * 0.56, w * 0.22, h * 0.2);
+
+      // Дымовые трубы
+      ctx.fillStyle = "rgba(70, 79, 95, 0.9)";
+      ctx.fillRect(w * 0.18, h * 0.24, w * 0.05, h * 0.28);
+      ctx.fillRect(w * 0.59, h * 0.18, w * 0.045, h * 0.26);
+      ctx.fillRect(w * 0.83, h * 0.3, w * 0.05, h * 0.26);
+
+      // Легкий дым
+      for (let i = 0; i < 10; i += 1) {
+        const px = w * (0.2 + i * 0.07);
+        const py = h * (0.13 + (i % 3) * 0.03);
+        const r = 24 + (i % 4) * 13;
+        const grad = ctx.createRadialGradient(px, py, 2, px, py, r);
+        grad.addColorStop(0, "rgba(220,225,235,0.25)");
+        grad.addColorStop(1, "rgba(200,210,220,0.02)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawSplashScene() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const ready = game.splashEntries.filter((e) => e.loaded && !e.failed);
+
+      if (ready.length === 0) {
+        drawFallbackPlantBackground(w, h);
+      } else {
+        const n = ready.length;
+        const perImage = 12;
+        const fadeSec = 2.8;
+        const cycleLen = perImage * n;
+        const t = game.splashTime % cycleLen;
+        const seg = Math.floor(t / perImage);
+        const cur = seg % n;
+        const nxt = (cur + 1) % n;
+        const local = t % perImage;
+
+        drawImageCover(ctx, ready[cur].img, w, h);
+        if (local > perImage - fadeSec) {
+          const a = (local - (perImage - fadeSec)) / fadeSec;
+          ctx.globalAlpha = Math.min(1, Math.max(0, a));
+          drawImageCover(ctx, ready[nxt].img, w, h);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      const darken = ctx.createLinearGradient(0, 0, 0, h);
+      darken.addColorStop(0, "rgba(5, 8, 12, 0.42)");
+      darken.addColorStop(0.55, "rgba(5, 8, 12, 0.55)");
+      darken.addColorStop(1, "rgba(5, 8, 12, 0.78)");
+      ctx.fillStyle = darken;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // --- Инициализация и рестарт ---
+    function resetGame() {
+      game.scene = "playing";
+      game.endReason = null;
+      game.temperature = 300;
+      game.rodsTarget = 50;
+      game.rodsVisual = 50;
+      game.powerMW = 0;
+      game.survivalTime = 0;
+      game.visualTime = 0;
+      game.lastTimestamp = performance.now();
+      game.flashWhite = 0;
+      game.flashRed = 0;
+      game.pulseEdge = 0;
+      game.shakeStrength = 0;
+      game.particles.length = 0;
+      game.geigerTimer = 0.2;
+      rodSlider.value = "50";
+
+      const diff = DIFFICULTIES[game.difficultyKey];
+      difficultyText.textContent = `Уровень сложности: ${diff.label}`;
+      recordText.textContent = `РЕКОРД: ${formatSec(getRecord())}`;
+
+      startScreen.classList.add("hidden");
+      resultScreen.classList.add("hidden");
+      hudPanel.classList.remove("hidden");
+    }
+
+    function finishGame(reason) {
+      if (game.scene !== "playing") return;
+      game.scene = "ended";
+      game.endReason = reason;
+      updateRecord();
+
+      let title = "АВАРИЯ";
+      let message = "";
+      if (reason === "meltdown") {
+        title = "ВЗРЫВ РЕАКТОРА";
+        message = "ТЫ СТАЛ ПРИЧИНОЙ НОВОГО ЧЕРНОБЫЛЯ.";
+        game.flashWhite = 1.0;
+        game.flashRed = 0.9;
+        playExplosion();
+      } else {
+        title = "РЕАКТОР ЗАГЛОХ";
+        message = "КСЕНОНОВОЕ ОТРАВЛЕНИЕ.";
+        game.flashWhite = 0.18;
+      }
+
+      resultTitle.textContent = title;
+      resultText.textContent = message;
+      resultMeta.textContent = `Время удержания: ${formatSec(game.survivalTime)} | Рекорд: ${formatSec(getRecord())}`;
+      resultScreen.classList.remove("hidden");
+    }
+
+    function setRods(value, fromInput = false) {
+      const prev = game.rodsTarget;
+      game.rodsTarget = clamp(value, 0, 100);
+      if (!fromInput) {
+        rodSlider.value = String(Math.round(game.rodsTarget));
+      }
+      const movedEnough = Math.abs(game.rodsTarget - prev) >= 1;
+      if (movedEnough && game.scene === "playing") {
+        const now = performance.now();
+        if (now - game.lastRodScrapeAt > 50) {
+          playRodScrape();
+          game.lastRodScrapeAt = now;
+        }
+      }
+    }
+
+    function triggerAZ5() {
+      if (game.scene !== "playing") return;
+      const tempAtPress = game.temperature;
+      setRods(100);
+      // Секретная механика: АЗ-5 выше 700° вызывает ксеноновую яму
+      if (tempAtPress > 700) {
+        game.temperature = 120;
+        finishGame("stalled");
+      }
+    }
+
+    // --- Физика реактора ---
+    function updateSimulation(dt) {
+      if (game.scene !== "playing") return;
+
+      const diff = DIFFICULTIES[game.difficultyKey];
+      const suppression = 1 - (game.rodsTarget / 100); // по условию задачи
+      const heating = BASE_HEAT_RATE * diff.heatMultiplier * suppression;
+
+      // Дополнительное охлаждение от погруженных стержней
+      const rodCooling = (game.rodsTarget / 100) * 40;
+      // Чем горячее реактор, тем сильнее естественный отвод тепла
+      const thermalLoss = BASE_COOL_RATE + Math.max(0, (game.temperature - 300) * 0.03);
+
+      const deltaT = (heating - thermalLoss - rodCooling) * dt;
+      game.temperature += deltaT;
+      game.temperature = clamp(game.temperature, 0, 1200);
+
+      // Плавное визуальное движение стержней
+      game.rodsVisual = lerp(game.rodsVisual, game.rodsTarget, Math.min(1, dt * 7));
+
+      // Мощность рассчитываем примерно от температуры и глубины стержней
+      const tempNorm = clamp((game.temperature - 150) / 850, 0, 1);
+      const rodPenalty = 1 - (game.rodsTarget / 100) * 0.55;
+      game.powerMW = Math.max(0, Math.round(1100 * tempNorm * rodPenalty));
+
+      // Счет времени только внутри рабочей зоны
+      if (game.temperature >= WORK_MIN && game.temperature <= WORK_MAX) {
+        game.survivalTime += dt;
+      }
+
+      // Анимационный таймер
+      game.visualTime += dt;
+
+      // Эффекты перегрева
+      if (game.temperature > 900) {
+        game.pulseEdge += dt * 5;
+      }
+      game.shakeStrength = game.temperature > 950 ? clamp((game.temperature - 950) / 100, 0, 1) : 0;
+
+      // Частицы при высокой температуре
+      if (game.temperature > 800) {
+        const spawnCount = Math.floor((game.temperature - 780) * 0.03);
+        for (let i = 0; i < spawnCount; i += 1) {
+          spawnParticle();
+        }
+      }
+      updateParticles(dt);
+
+      // Критические состояния
+      if (game.temperature >= MELTDOWN_TEMP) {
+        finishGame("meltdown");
+      } else if (game.temperature <= STALL_TEMP) {
+        finishGame("stalled");
+      }
+    }
+
+    function spawnParticle() {
+      const centerX = window.innerWidth * 0.5;
+      const centerY = window.innerHeight * 0.48;
+      const rx = 80;
+      const ry = 140;
+      game.particles.push({
+        x: centerX + (Math.random() * 2 - 1) * rx,
+        y: centerY + (Math.random() * 2 - 1) * ry,
+        vx: (Math.random() * 2 - 1) * 18,
+        vy: -20 - Math.random() * 45,
+        life: 0.35 + Math.random() * 0.6,
+        ttl: 0.35 + Math.random() * 0.6,
+        r: 1 + Math.random() * 2.2
+      });
+    }
+
+    function updateParticles(dt) {
+      for (let i = game.particles.length - 1; i >= 0; i -= 1) {
+        const p = game.particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy -= 5 * dt;
+        if (p.life <= 0) {
+          game.particles.splice(i, 1);
+        }
+      }
+    }
+
+    // --- Отрисовка ---
+    function draw() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      if (game.scene === "splash") {
+        drawSplashScene();
+        return;
+      }
+
+      // Базовый фон зала управления
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#0e1621");
+      bg.addColorStop(1, "#070c12");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Легкая сетка фона
+      ctx.strokeStyle = "rgba(90, 117, 148, 0.1)";
+      ctx.lineWidth = 1;
+      const grid = 34;
+      for (let x = 0; x < w; x += grid) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += grid) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Тряска экрана в предаварийной зоне
+      let shakeX = 0;
+      let shakeY = 0;
+      if (game.shakeStrength > 0) {
+        const amt = game.shakeStrength * 6;
+        shakeX = (Math.random() * 2 - 1) * amt;
+        shakeY = (Math.random() * 2 - 1) * amt;
+      }
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      drawReactorCore();
+      drawPowerMeter();
+      drawTexts();
+      drawParticles();
+
+      ctx.restore();
+      drawDangerOverlays(w, h);
+    }
+
+    function drawReactorCore() {
+      const cx = window.innerWidth * 0.5;
+      const cy = window.innerHeight * 0.5;
+      const outerW = 240;
+      const outerH = 440;
+      const innerW = 200;
+      const innerH = 400;
+      const ox = cx - outerW / 2;
+      const oy = cy - outerH / 2;
+      const ix = cx - innerW / 2;
+      const iy = cy - innerH / 2;
+
+      // Корпус реактора (металлический)
+      const metal = ctx.createLinearGradient(ox, oy, ox + outerW, oy + outerH);
+      metal.addColorStop(0, "#7c8795");
+      metal.addColorStop(0.5, "#515f6d");
+      metal.addColorStop(1, "#7c8894");
+      ctx.fillStyle = metal;
+      roundRect(ctx, ox, oy, outerW, outerH, 10);
+      ctx.fill();
+
+      // Внутренняя активная зона
+      const core = ctx.createLinearGradient(ix, iy, ix, iy + innerH);
+      core.addColorStop(0, "#101925");
+      core.addColorStop(1, "#070b12");
+      ctx.fillStyle = core;
+      roundRect(ctx, ix, iy, innerW, innerH, 6);
+      ctx.fill();
+
+      // Сетка в активной зоне
+      ctx.strokeStyle = "rgba(90, 130, 180, 0.22)";
+      ctx.lineWidth = 1;
+      for (let x = ix + 12; x < ix + innerW; x += 18) {
+        ctx.beginPath();
+        ctx.moveTo(x, iy + 4);
+        ctx.lineTo(x, iy + innerH - 4);
+        ctx.stroke();
+      }
+      for (let y = iy + 12; y < iy + innerH; y += 18) {
+        ctx.beginPath();
+        ctx.moveTo(ix + 4, y);
+        ctx.lineTo(ix + innerW - 4, y);
+        ctx.stroke();
+      }
+
+      // Топливные каналы (ТВЭЛы) с яркостью от температуры
+      const rodsCount = 6;
+      const gap = innerW / (rodsCount + 1);
+      const tNorm = clamp((game.temperature - 180) / 820, 0, 1);
+      for (let i = 0; i < rodsCount; i += 1) {
+        const x = ix + gap * (i + 1) - 10;
+        const glow = 0.35 + 0.65 * tNorm;
+        const fuelGrad = ctx.createLinearGradient(x, iy, x + 20, iy + innerH);
+        fuelGrad.addColorStop(0, `rgba(${Math.round(240 + 10 * tNorm)}, ${Math.round(185 - 70 * tNorm)}, 40, ${0.45 * glow})`);
+        fuelGrad.addColorStop(0.5, `rgba(${Math.round(255)}, ${Math.round(145 - 70 * tNorm)}, ${Math.round(35 + 20 * tNorm)}, ${0.82 * glow})`);
+        fuelGrad.addColorStop(1, `rgba(${Math.round(220)}, ${Math.round(100 - 45 * tNorm)}, 20, ${0.42 * glow})`);
+        ctx.fillStyle = fuelGrad;
+        ctx.fillRect(x, iy + 10, 20, innerH - 20);
+
+        // Внешнее свечение каналов
+        const pulse = 0.6 + 0.4 * Math.sin(game.visualTime * 2 + i);
+        const radius = 18 + 8 * tNorm;
+        const g = ctx.createRadialGradient(x + 10, iy + innerH * 0.5, 2, x + 10, iy + innerH * 0.5, radius);
+        g.addColorStop(0, `rgba(255,120,40,${0.16 * tNorm * pulse})`);
+        g.addColorStop(1, "rgba(255,80,20,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - radius, iy + innerH * 0.5 - radius, radius * 2 + 20, radius * 2);
+      }
+
+      // Стержни управления сверху
+      const ctrlCount = 4;
+      const cGap = innerW / (ctrlCount + 1);
+      const insertedPx = (innerH - 20) * (game.rodsVisual / 100);
+      for (let i = 0; i < ctrlCount; i += 1) {
+        const x = ix + cGap * (i + 1) - 7;
+        const rodGrad = ctx.createLinearGradient(x, iy - 20, x + 14, iy + insertedPx);
+        rodGrad.addColorStop(0, "#a8c4a6");
+        rodGrad.addColorStop(1, "#637f65");
+        ctx.fillStyle = rodGrad;
+        ctx.fillRect(x, iy - 20, 14, insertedPx + 20);
+
+        // Направляющая
+        ctx.fillStyle = "rgba(168,184,197,0.4)";
+        ctx.fillRect(x + 5, iy - 30, 4, 10);
+      }
+
+      // Обводка корпуса
+      ctx.strokeStyle = "rgba(220,235,255,0.2)";
+      ctx.lineWidth = 2;
+      roundRect(ctx, ox, oy, outerW, outerH, 10);
+      ctx.stroke();
+    }
+
+    function drawPowerMeter() {
+      const cx = window.innerWidth * 0.5;
+      const cy = window.innerHeight * 0.5;
+      const meterX = cx + 190;
+      const meterY = cy - 200;
+      const meterW = 54;
+      const meterH = 400;
+
+      ctx.fillStyle = "rgba(12, 19, 29, 0.9)";
+      roundRect(ctx, meterX, meterY, meterW, meterH, 8);
+      ctx.fill();
+
+      // Фоновая цветовая градация шкалы
+      const grad = ctx.createLinearGradient(0, meterY + meterH, 0, meterY);
+      grad.addColorStop(0.0, "#2a7bd6");
+      grad.addColorStop(0.30, "#2a7bd6");
+      grad.addColorStop(0.31, "#2fae65");
+      grad.addColorStop(0.70, "#2fae65");
+      grad.addColorStop(0.71, "#d5a52c");
+      grad.addColorStop(0.90, "#d5a52c");
+      grad.addColorStop(0.91, "#d74040");
+      grad.addColorStop(1.0, "#d74040");
+
+      const percent = clamp(game.temperature / MELTDOWN_TEMP, 0, 1);
+      const filledH = meterH * percent;
+      ctx.fillStyle = grad;
+      ctx.fillRect(meterX + 8, meterY + meterH - filledH, meterW - 16, filledH);
+
+      // Рамка
+      ctx.strokeStyle = "rgba(190, 214, 238, 0.6)";
+      ctx.lineWidth = 2;
+      roundRect(ctx, meterX, meterY, meterW, meterH, 8);
+      ctx.stroke();
+
+      // Подписи
+      ctx.fillStyle = "#d9e8f6";
+      ctx.font = "12px Segoe UI";
+      ctx.fillText("100%", meterX + 60, meterY + 12);
+      ctx.fillText("90%", meterX + 60, meterY + meterH * 0.1 + 4);
+      ctx.fillText("70%", meterX + 60, meterY + meterH * 0.3 + 4);
+      ctx.fillText("30%", meterX + 60, meterY + meterH * 0.7 + 4);
+      ctx.fillText("0%", meterX + 60, meterY + meterH - 2);
+    }
+
+    function drawTexts() {
+      tempText.textContent = `Температура активной зоны: ${Math.round(game.temperature)}°C`;
+      rodsText.textContent = `Положение стержней: ${Math.round(game.rodsTarget)}%`;
+      powerText.textContent = `Мощность реактора: ${game.powerMW} МВт`;
+      timerText.textContent = `Время в зоне: ${formatSec(game.survivalTime)}`;
+      recordText.textContent = `РЕКОРД: ${formatSec(getRecord())}`;
+    }
+
+    function drawParticles() {
+      for (const p of game.particles) {
+        const alpha = clamp(p.life / p.ttl, 0, 1);
+        ctx.fillStyle = `rgba(255, ${140 + Math.floor(Math.random() * 60)}, 60, ${alpha * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawDangerOverlays(w, h) {
+      // Пульсация красного по краям при перегреве
+      if (game.temperature > 880 || game.flashRed > 0.01) {
+        const over = game.temperature > 880 ? clamp((game.temperature - 880) / 140, 0, 1) : 0;
+        const pulse = 0.5 + 0.5 * Math.sin(game.pulseEdge);
+        const alpha = clamp(over * 0.35 * pulse + game.flashRed, 0, 0.9);
+        const edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.15, w / 2, h / 2, Math.max(w, h) * 0.7);
+        edge.addColorStop(0, "rgba(255,0,0,0)");
+        edge.addColorStop(1, `rgba(255,20,20,${alpha})`);
+        ctx.fillStyle = edge;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Вспышка при взрыве
+      if (game.flashWhite > 0.001) {
+        ctx.fillStyle = `rgba(255,255,255,${game.flashWhite})`;
+        ctx.fillRect(0, 0, w, h);
+        game.flashWhite *= 0.93;
+      }
+      if (game.flashRed > 0.001) {
+        ctx.fillStyle = `rgba(255,40,40,${game.flashRed})`;
+        ctx.fillRect(0, 0, w, h);
+        game.flashRed *= 0.95;
+      }
+
+      // Серый фильтр при заглушении
+      if (game.scene === "ended" && game.endReason === "stalled") {
+        ctx.fillStyle = "rgba(120,130,140,0.24)";
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    // --- Игровой цикл ---
+    function tick(ts) {
+      if (!game.lastTimestamp) game.lastTimestamp = ts;
+      const dt = Math.min(0.05, Math.max(0.001, (ts - game.lastTimestamp) / 1000));
+      game.lastTimestamp = ts;
+
+      if (game.scene === "playing") {
+        updateSimulation(dt);
+        updateAudio(dt);
+      } else if (game.scene === "splash") {
+        game.splashTime += dt;
+      }
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    // --- События управления ---
+    startBtn.addEventListener("click", () => {
+      game.difficultyKey = difficultySelect.value in DIFFICULTIES ? difficultySelect.value : "operator";
+      initAudio();
+      ensureAudioRunning();
+      resetGame();
+    });
+
+    retryBtn.addEventListener("click", () => {
+      initAudio();
+      ensureAudioRunning();
+      resetGame();
+    });
+
+    rodSlider.addEventListener("input", () => {
+      if (game.scene !== "playing") return;
+      setRods(Number(rodSlider.value), true);
+    });
+
+    raiseBtn.addEventListener("click", () => {
+      if (game.scene !== "playing") return;
+      setRods(game.rodsTarget - 5);
+    });
+
+    lowerBtn.addEventListener("click", () => {
+      if (game.scene !== "playing") return;
+      setRods(game.rodsTarget + 5);
+    });
+
+    az5Btn.addEventListener("click", () => {
+      triggerAZ5();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (game.scene !== "playing") return;
+      if (e.code === "ArrowUp") {
+        e.preventDefault();
+        setRods(game.rodsTarget - 2);
+      } else if (e.code === "ArrowDown") {
+        e.preventDefault();
+        setRods(game.rodsTarget + 2);
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        triggerAZ5();
+      }
+    }, { passive: false });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // --- Старт приложения ---
+    resizeCanvas();
+    initSplashImages();
+    draw(); // первый кадр
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
